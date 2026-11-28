@@ -14,7 +14,8 @@ let pageErrors: string[] = []
 async function launch() {
   application = await electron.launch({
     executablePath: process.env.PARASEDOCK_EXECUTABLE,
-    args: [...(process.env.PARASEDOCK_EXECUTABLE ? [] : [root]), ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+    cwd: root,
+    args: [...(process.env.PARASEDOCK_EXECUTABLE ? [] : ['.']), ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
     env: { ...process.env, PARASEDOCK_DATA_DIR: folder, ELECTRON_DISABLE_SECURITY_WARNINGS: 'true' },
   })
   await expect.poll(() => application.windows().some((page) => page.url().includes('view=library'))).toBe(true)

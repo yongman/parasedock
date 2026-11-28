@@ -38,7 +38,7 @@ Validated on November 28, 2026 using Linux x64, Node.js 26.12.1, Electron 45.5.0
 
 The E2E suite uses real windows, IPC, local files, global shortcut registration, and the OS clipboard. File dialogs are stubbed only to choose test files without manual interaction. Blur is emitted deterministically; native focus restoration and third-party client paste remain manual checks.
 
-CI installs Electron's binary in a dedicated step with a five-minute preparation budget on Linux, Windows, and macOS. This prevents a cold download from exhausting the unchanged 45-second test timeout. Renderer error collection is initialized before startup, including when launch fails, and remains active across app restarts within a test.
+CI installs Electron's binary in a dedicated step with a five-minute preparation budget on Linux, Windows, and macOS. This prevents a cold download from exhausting the unchanged 45-second test timeout. Development tests set the application working directory and launch `.` rather than quoting an absolute Windows directory with a trailing backslash. Renderer error collection is initialized before startup, including when launch fails, and remains active across app restarts within a test. Native CI logs Electron startup and uploads failure traces for diagnosis.
 
 ## Visual QA
 

@@ -66,4 +66,13 @@ jobs:
       - run: npm run build
       - name: Verify search-to-manager window behavior
         run: npm run test:e2e -- --grep "manager stays visible"
+        env:
+          DEBUG: pw:browser
       - run: npx electron-builder --dir --publish never
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: native-test-results-${{ matrix.os }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
