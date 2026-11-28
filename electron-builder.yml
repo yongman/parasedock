@@ -1,0 +1,34 @@
+appId: com.parasedock.desktop
+productName: ParaseDock
+icon: assets/icon.png
+directories:
+  output: release
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+asar: true
+npmRebuild: false
+forceCodeSigning: false
+artifactName: "${productName}-${version}-${os}-${arch}.${ext}"
+mac:
+  category: public.app-category.productivity
+  target:
+    - dmg
+    - zip
+  identity: "-"
+  hardenedRuntime: false
+  notarize: false
+win:
+  target:
+    - nsis
+    - zip
+  signAndEditExecutable: false
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+linux:
+  target: dir
+  category: Utility
+publish: null
