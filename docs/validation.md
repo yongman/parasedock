@@ -5,6 +5,7 @@ Validated on November 28, 2026 using Linux x64, Node.js 26.12.1, Electron 45.5.0
 | Command | Result |
 | --- | --- |
 | `npm ci` | Clean installation from the committed lockfile |
+| `npx --no-install install-electron` | Electron runtime prepared before starting the Playwright test timeout |
 | `npm run lint` | Passed, zero warnings |
 | `npm run typecheck` | Passed |
 | `npm test` | 54 tests passed across 4 files |
@@ -36,6 +37,8 @@ Validated on November 28, 2026 using Linux x64, Node.js 26.12.1, Electron 45.5.0
 - Release tests use temporary Git repositories to prove full tag resolution despite a same-named branch, annotated/lightweight tag peeling, rejection of moved tags and mismatched versions, and rejection of each missing artifact, empty files, and unexpected filenames.
 
 The E2E suite uses real windows, IPC, local files, global shortcut registration, and the OS clipboard. File dialogs are stubbed only to choose test files without manual interaction. Blur is emitted deterministically; native focus restoration and third-party client paste remain manual checks.
+
+CI installs Electron's binary in a dedicated step with a five-minute preparation budget on Linux, Windows, and macOS. This prevents a cold download from exhausting the unchanged 45-second test timeout. Renderer error collection is initialized before startup, including when launch fails, and remains active across app restarts within a test.
 
 ## Visual QA
 

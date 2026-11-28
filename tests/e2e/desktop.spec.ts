@@ -9,7 +9,7 @@ let application: ElectronApplication
 let manager: Page
 let search: Page
 let folder: string
-let pageErrors: string[]
+let pageErrors: string[] = []
 
 async function launch() {
   application = await electron.launch({
@@ -21,7 +21,6 @@ async function launch() {
   manager = application.windows().find((page) => page.url().includes('view=library'))!
   await expect(manager.getByRole('heading', { name: 'Your reply library' })).toBeVisible()
   search = (await application.windows()).find((page) => page.url().includes('view=search'))!
-  pageErrors = []
   for (const page of [manager, search]) {
     page.on('pageerror', (error) => pageErrors.push(error.message))
   }
@@ -61,6 +60,7 @@ async function chooseImport(path: string) {
 }
 
 test.beforeEach(async () => {
+  pageErrors = []
   folder = await mkdtemp(join(tmpdir(), 'parasedock-e2e-'))
   await launch()
 })
