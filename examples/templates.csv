@@ -1,0 +1,6 @@
+name,body,shortcut,category,favorite
+Welcome,"您好！Hello 👋
+Thanks for reaching out.",hello,Customer care,true
+Delivery,"Hi {{name}},
+Your delivery is scheduled for {{date}}.
+Thank you, {{name}}!",delivery,Delivery,false
