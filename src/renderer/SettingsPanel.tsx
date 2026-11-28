@@ -20,6 +20,6 @@ export function SettingsPanel({ data, actions }: { data: Snapshot; actions: Acti
       <label className="checkbox"><input type="checkbox" checked={closeOnBlur} onChange={(event) => setCloseOnBlur(event.target.checked)} />Close quick search when it loses focus</label>
       <button className="primary" type="submit" disabled={saving}>Save settings</button>
     </form>
-    <div className="privacy-block"><Icon name="lock" size={26} /><div><h2>Private by design</h2><p>Your templates and preferences stay in a local file on this device. ParaseDock does not read chat history, record your typing, contact an AI service, or send telemetry. You choose when to copy and paste.</p><p className="muted">Closing a window keeps ParaseDock in the tray / menu bar. Use its Quit command to exit.</p></div></div>
+    <div className="privacy-block"><Icon name="lock" size={26} /><div><h2>Private by design</h2><p>Your templates and preferences stay in a local file on this device. PhraseDock does not read chat history, record your typing, contact an AI service, or send telemetry. You choose when to copy and paste.</p><p className="muted">Closing a window keeps PhraseDock in the tray / menu bar. Use its Quit command to exit.</p></div></div>
   </section>
 }

@@ -19,12 +19,12 @@ export function SearchPanel({ data, fail }: { data: Snapshot; fail: (error: unkn
   const rendered = template ? renderTemplate(template, values) : null
   useEffect(() => { input.current?.focus() }, [])
   useEffect(() => { document.getElementById(`result-${selected?.id}`)?.scrollIntoView({ block: 'nearest' }) }, [selected?.id])
-  const close = () => void unwrap(window.parasedock.hide()).catch(fail)
+  const close = () => void unwrap(window.phrasedock.hide()).catch(fail)
   const copy = async (item: Template) => {
     if (busy) return
     setBusy(true)
     setError('')
-    try { await unwrap(window.parasedock.copy(item.id, Object.entries(values))) }
+    try { await unwrap(window.phrasedock.copy(item.id, Object.entries(values))) }
     catch (error) { setError(error instanceof Error ? error.message : String(error)) }
     finally { setBusy(false) }
   }
@@ -46,7 +46,7 @@ export function SearchPanel({ data, fail }: { data: Snapshot; fail: (error: unkn
     if (event.key === 'Enter' && event.target === input.current && selected) { event.preventDefault(); choose(selected) }
   }
   return <div className="quick-panel" onKeyDown={keyboard}>
-    <div className="quick-top"><div className="mini-brand"><Icon name="reply" />ParaseDock</div><button className="icon-button" aria-label="Close search" onClick={close}><Icon name="close" /></button></div>
+    <div className="quick-top"><div className="mini-brand"><Icon name="reply" />PhraseDock</div><button className="icon-button" aria-label="Close search" onClick={close}><Icon name="close" /></button></div>
     {template && rendered ? <form className="variable-preview" onSubmit={(event) => { event.preventDefault(); void copy(template) }}>
       <button type="button" className="text-button" onClick={() => { setPreviewId(undefined); setError(''); requestAnimationFrame(() => input.current?.focus()) }}>← Back to search</button>
       <h1>{template.name}</h1><p className="muted">Fill in the details. Preview before you copy.</p>
@@ -67,7 +67,7 @@ export function SearchPanel({ data, fail }: { data: Snapshot; fail: (error: unkn
         {!results.length ? <div className="empty"><Icon name="search" size={30} /><h2>No replies found</h2><p>Try a name, shortcut, category, or phrase.</p></div> : null}
       </div>
       {error ? <p className="field-error" role="alert">{error}</p> : null}
-      <footer className="quick-footer"><span><kbd>↑</kbd><kbd>↓</kbd> navigate <kbd>↵</kbd> select</span><button className="text-button" onClick={() => { close(); void unwrap(window.parasedock.open('library')).catch(fail) }}>Manage templates<Icon name="arrow" size={15} /></button></footer>
+      <footer className="quick-footer"><span><kbd>↑</kbd><kbd>↓</kbd> navigate <kbd>↵</kbd> select</span><button className="text-button" onClick={() => { close(); void unwrap(window.phrasedock.open('library')).catch(fail) }}>Manage templates<Icon name="arrow" size={15} /></button></footer>
     </>}
   </div>
 }

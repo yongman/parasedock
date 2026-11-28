@@ -1,18 +1,20 @@
-# ParaseDock
+# PhraseDock
 
-Your best replies, ready in any desktop app. ParaseDock is a local, offline quick-reply library for Windows and macOS. No login, cloud service, AI, chat access, or keyboard recording.
+Your best replies, ready in any desktop app. PhraseDock is a local, offline quick-reply library for Windows and macOS. No login, cloud service, AI, chat access, or keyboard recording.
+
+Source: [yongman/phrasedock](https://github.com/yongman/phrasedock). Download Windows and macOS packages from [GitHub Releases](https://github.com/yongman/phrasedock/releases).
 
 ## Everyday use
 
-1. Open ParaseDock, then return to the app where you are replying.
+1. Open PhraseDock, then return to the app where you are replying.
 2. Press **Ctrl+Shift+Space** on Windows or **Cmd+Shift+Space** on macOS. You can also choose **Search replies** from the tray / menu bar.
 3. Search by name, shortcut, category, or any phrase in a reply. Use **↑ / ↓** to select, **Enter** to confirm, and **Esc** to close.
 4. A reply without variables is copied immediately. A reply with variables opens a form and a live preview. Fill required fields and confirm **Copy reply**.
 5. Paste, review, and send in the original app.
 
-Only final confirmation changes the clipboard. Searching, previewing, Escape, and closing on blur leave existing clipboard contents alone. ParaseDock copies plain text, including Chinese, English, line breaks, and emoji; it never pastes or sends for you.
+Only final confirmation changes the clipboard. Searching, previewing, Escape, and closing on blur leave existing clipboard contents alone. PhraseDock copies plain text, including Chinese, English, line breaks, and emoji; it never pastes or sends for you.
 
-Closing the manager keeps the tray application running. Choose **Quit ParaseDock** in the tray / menu bar to exit. The application opens the library on launch; it does not install a login item.
+Closing the manager keeps the tray application running. Choose **Quit PhraseDock** in the tray / menu bar to exit. The application opens the library on launch; it does not install a login item.
 
 ## Organize your replies
 
@@ -48,6 +50,8 @@ See [examples/templates.csv](examples/templates.csv). Spreadsheet formulas and H
 Use **Node.js 24+** and npm. Setup downloads dependencies and Electron; the installed application needs no network.
 
 ```sh
+git clone https://github.com/yongman/phrasedock.git
+cd phrasedock
 npm ci
 npm run dev
 ```
@@ -82,7 +86,7 @@ PRs and pushes to `main` run lint, type checking, unit tests, a production build
 
 The `Release` workflow builds **Windows x64 NSIS `.exe` and `.zip`**, plus **macOS Intel and Apple Silicon `.dmg` and `.zip`**. It resolves the full tag ref to a commit SHA and pins both native builds to that commit. Before publishing, it fetches the tag again, rejects a changed commit, and requires all six exact, nonempty artifact filenames. It runs on a `v*` tag or manually with an existing matching version tag. `package.json` must match the tag without `v`. Manual reruns replace assets on that release.
 
-For the first release, merge the reviewed PR, tag that commit `v0.1.0`, and push the tag. There is no updater or runtime release check.
+New packages use filenames such as `PhraseDock-<version>-win-x64.exe` and `PhraseDock-<version>-mac-arm64.dmg`. The existing `v0.1.0` release and its `ParaseDock-*` assets retain their historical names. For the next release, update the package version and lockfile, merge the reviewed PR, then tag that commit with the matching new version and push the tag. There is no updater or runtime release check.
 
 Windows packages are **unsigned**; macOS uses **ad-hoc signing without notarization** until distribution credentials are available. No signing secrets are required. Windows SmartScreen and macOS Gatekeeper can require a user override; enterprise policy can prohibit these apps. Installer execution, focus return, shortcut conflicts, tray behavior, and browser / WeChat / customer-service-client pasting require actual Windows/macOS acceptance before platform certification.
 
@@ -91,10 +95,14 @@ Windows packages are **unsigned**; macOS uses **ad-hoc signing without notarizat
 - **Electron main** owns the clipboard, shortcut, tray, native dialogs, and local JSON file. Every IPC sender, command, import, and variable submission is validated.
 - **Sandboxed preload** exposes typed actions and scoped subscriptions. Renderer code has no Node.js, arbitrary filesystem, shell, URL, or clipboard access.
 - **React renderer** has a frameless search window and a separate manager. A shared TypeScript core handles search, variables, mutations, schema validation, and CSV.
-- **Persistence** writes `library.json` under Electron's `userData`: normally `%APPDATA%/ParaseDock` on Windows and `~/Library/Application Support/ParaseDock` on macOS (casing follows the Electron application name). Saves flush a private temporary file then rename it. Corrupt data is preserved and reported on startup.
+- **Persistence** keeps `library.json` in the original profile directory: `%APPDATA%/ParaseDock` on Windows, `~/Library/Application Support/ParaseDock` on macOS, or `$XDG_CONFIG_HOME/ParaseDock` (normally `~/.config/ParaseDock`) on Linux. PhraseDock explicitly reuses this directory, including for new installations, so renaming the product does not hide existing templates or preferences. Saves flush a private temporary file then rename it. Corrupt data is preserved and reported on startup.
 - **Focus return** hides search after copy/cancel. On macOS, explicit copy/cancel hides the app only when the manager is hidden; blur hides search alone so switching to the manager keeps it visible. Windows relies on foreground-window restoration. Focus is best effort without accessibility automation.
 
 See [docs/architecture.md](docs/architecture.md) and [docs/manual-acceptance.md](docs/manual-acceptance.md).
+
+### Rename compatibility
+
+The bundle / installer ID remains `com.parasedock.desktop` to preserve upgrade identity. The profile directory and version-1 JSON backup schema remain compatible with existing installations; no files are moved or deleted. `PHRASEDOCK_DATA_DIR` overrides the profile directory, with `PARASEDOCK_DATA_DIR` retained as a fallback. Development accepts `PHRASEDOCK_DEV_URL` and the legacy `PARASEDOCK_DEV_URL`; both remain restricted to the documented loopback origin. Packaged E2E tests accept `PHRASEDOCK_EXECUTABLE`, with `PARASEDOCK_EXECUTABLE` as a fallback. When both forms are set, the `PHRASEDOCK_*` value takes precedence.
 
 ## License
 

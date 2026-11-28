@@ -5,6 +5,7 @@ Run on Windows 11 x64 and macOS Intel / Apple Silicon using actual release packa
 | Area | Procedure | Expected result |
 | --- | --- | --- |
 | Install | Install `.exe` / mount `.dmg`; launch unsigned package | Opens after OS confirmation; tray / menu bar appears |
+| Rename upgrade | Save custom templates, categories, favorites, recent use, and settings in the existing ParaseDock release; quit it, install PhraseDock, and launch twice | PhraseDock branding appears in windows and tray / menu bar; original library and preferences remain in the `ParaseDock` profile without a fresh library or second installer identity |
 | Keyboard | Focus browser textarea; default shortcut; `hello`; arrows; Enter | Search focused; text copied; panel closes; original app regains focus where OS permits |
 | Clients | Repeat in WeChat and a customer-service desktop client | Paste delivers identical plain text in supported inputs |
 | Variables | `delivery`; one 称呼 field; Friday default; blank required field; fill and Enter | No early clipboard write; final text equals preview with every occurrence replaced |

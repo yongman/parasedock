@@ -21,4 +21,4 @@ const api: DesktopApi = {
     return () => ipcRenderer.removeListener('window:opened', handler)
   },
 }
-contextBridge.exposeInMainWorld('parasedock', api)
+contextBridge.exposeInMainWorld('phrasedock', api)

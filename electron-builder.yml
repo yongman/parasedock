@@ -1,5 +1,6 @@
+# Keep the existing bundle/installer identity so upgrades recognize installed copies.
 appId: com.parasedock.desktop
-productName: ParaseDock
+productName: PhraseDock
 icon: assets/icon.png
 directories:
   output: release

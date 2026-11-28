@@ -35,9 +35,9 @@ jobs:
       - name: Check unpacked desktop build
         run: npx electron-builder --dir --publish never
       - name: Smoke test the packaged application
-        run: xvfb-run -a npm run test:e2e -- --grep "keyboard search"
+        run: xvfb-run -a npm run test:e2e -- --grep "keyboard search|legacy data override|renamed application"
         env:
-          PARASEDOCK_EXECUTABLE: ${{ github.workspace }}/release/linux-unpacked/parasedock
+          PHRASEDOCK_EXECUTABLE: ${{ github.workspace }}/release/linux-unpacked/phrasedock
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -65,7 +65,7 @@ jobs:
         run: npx --no-install install-electron
       - run: npm run build
       - name: Verify search-to-manager window behavior
-        run: npm run test:e2e -- --grep "manager stays visible"
+        run: npm run test:e2e -- --grep "manager stays visible|legacy data override"
         env:
           DEBUG: pw:browser
       - run: npx electron-builder --dir --publish never

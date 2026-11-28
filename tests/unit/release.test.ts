@@ -9,14 +9,14 @@ const script = fileURLToPath(new URL('../../scripts/release.mjs', import.meta.ur
 const folders: string[] = []
 const tag = 'v0.1.0'
 const artifacts = [
-  'ParaseDock-0.1.0-win-x64.exe', 'ParaseDock-0.1.0-win-x64.zip',
-  'ParaseDock-0.1.0-mac-x64.dmg', 'ParaseDock-0.1.0-mac-x64.zip',
-  'ParaseDock-0.1.0-mac-arm64.dmg', 'ParaseDock-0.1.0-mac-arm64.zip',
+  'PhraseDock-0.1.0-win-x64.exe', 'PhraseDock-0.1.0-win-x64.zip',
+  'PhraseDock-0.1.0-mac-x64.dmg', 'PhraseDock-0.1.0-mac-x64.zip',
+  'PhraseDock-0.1.0-mac-arm64.dmg', 'PhraseDock-0.1.0-mac-arm64.zip',
 ]
 afterEach(() => folders.splice(0).forEach((folder) => rmSync(folder, { recursive: true, force: true })))
 
 function fixture(annotated = false) {
-  const folder = mkdtempSync(join(tmpdir(), 'parasedock-release-'))
+  const folder = mkdtempSync(join(tmpdir(), 'phrasedock-release-'))
   folders.push(folder)
   const source = join(folder, 'source')
   const checkout = join(folder, 'checkout')

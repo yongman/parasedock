@@ -1,6 +1,6 @@
 # Architecture
 
-ParaseDock has no backend. Its only persistent application data is a validated JSON library on the local device.
+PhraseDock has no backend. Its only persistent application data is a validated JSON library on the local device.
 
 ```mermaid
 flowchart LR
@@ -34,6 +34,8 @@ The app registers one OS accelerator without capturing arbitrary keystrokes. Dev
 ## Transactions and recovery
 
 Mutations are synchronous in main, serializing file and recent-use writes. Saves validate references and unique IDs/names, bound serialized size, write a same-directory temporary file with private permissions, fsync it, and rename over the destination. Startup refuses corrupt data without reseeding over it. A crash can leave an unreferenced temporary file; startup reads only `library.json`.
+
+Product naming is separate from persistent identity. Before taking the single-instance lock or creating windows, main pins `userData` and `sessionData` to the original `ParaseDock` directory under Electron's `appData`, or the configured `PHRASEDOCK_DATA_DIR` / legacy `PARASEDOCK_DATA_DIR` override. The bundle / installer ID stays `com.parasedock.desktop`. Existing libraries, preferences, and version-1 backups need no migration. Future release filenames use `PhraseDock`; historical release assets remain unchanged.
 
 This provides atomic replacement, not a database journal or device-failure protection. Keep external JSON backups. Data is plaintext under the OS account; encryption is outside the MVP.
 
