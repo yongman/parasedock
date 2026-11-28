@@ -7,13 +7,13 @@ Validated on November 28, 2026 using Linux x64, Node.js 26.12.1, Electron 45.5.0
 | `npm ci` | Clean installation from the committed lockfile |
 | `npm run lint` | Passed, zero warnings |
 | `npm run typecheck` | Passed |
-| `npm test` | 28 tests passed across 3 files |
+| `npm test` | 54 tests passed across 4 files |
 | `npm run build` | Renderer, main, and sandboxed preload built |
-| `xvfb-run -a npm run test:e2e` | 9 real Electron tests passed |
+| `xvfb-run -a npm run test:e2e` | 14 real Electron tests passed |
 | `npx electron-builder --dir --publish never` | Linux unpacked package built |
-| `PARASEDOCK_EXECUTABLE="$PWD/release/linux-unpacked/parasedock" xvfb-run -a npm run test:e2e -- --grep "keyboard search"` | Packaged application smoke test passed |
+| `PARASEDOCK_EXECUTABLE="$PWD/release/linux-unpacked/parasedock" xvfb-run -a npm run test:e2e -- --grep "keyboard search\|holding Enter\|prototype-like\|manager stays visible\|import preview"` | 6 packaged application smoke and regression tests passed |
 | `npm audit` and `npm audit --omit=dev` | No known vulnerabilities reported |
-| Workflow YAML parsing | Both workflows parsed; 2 CI jobs and 3 release jobs |
+| `actionlint .github/workflows/ci.yml .github/workflows/release.yml` | Both workflows passed validation |
 
 ## Evidence covered
 
@@ -28,6 +28,12 @@ Validated on November 28, 2026 using Linux x64, Node.js 26.12.1, Electron 45.5.0
 - Native windows, initial search focus, arrows/Enter/Escape, variables, CRUD, duplicate/favorite/delete/undo, categories, settings, and restart.
 - Native file dialog integration with deterministic paths; import preview, backup export, full restore confirmation, cancel, and stale-preview rejection.
 - Rejected invalid IPC and management requests from search, no renderer Node globals, blocked external requests, and creating/searching/copying while offline.
+- A held Enter opens a fully defaulted variable preview; five real repeated keydowns leave the OS clipboard untouched until release and a fresh press.
+- Prototype-like variable names and explicit empty values preserve preview-to-clipboard equality across the context bridge and copy IPC.
+- Search blur and explicit cancellation preserve the visible manager; unit tests cover macOS application hiding only on explicit dismissal with a hidden manager. CI additionally runs the manager visibility test on Windows and macOS.
+- A CSV with 5,001 valid rows is blocked during preview and by main even if Apply is called directly. Skip/Replace reach exactly 5,000 templates while Keep both is blocked when it exceeds capacity. Persisted byte and category bounds share the same merge plan.
+- Only 100 of 250 issue rows render while the summary retains all 250. The capacity error appears above the row table with corrective actions.
+- Release tests use temporary Git repositories to prove full tag resolution despite a same-named branch, annotated/lightweight tag peeling, rejection of moved tags and mismatched versions, and rejection of each missing artifact, empty files, and unexpected filenames.
 
 The E2E suite uses real windows, IPC, local files, global shortcut registration, and the OS clipboard. File dialogs are stubbed only to choose test files without manual interaction. Blur is emitted deterministically; native focus restoration and third-party client paste remain manual checks.
 

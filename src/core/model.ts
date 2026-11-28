@@ -48,6 +48,15 @@ export type Template = z.infer<typeof templateSchema>
 export type Category = z.infer<typeof categorySchema>
 export type Settings = z.infer<typeof settingsSchema>
 export type Library = z.infer<typeof stateSchema>
+
+export function serializeLibrary(state: Library): string {
+  const content = JSON.stringify(stateSchema.parse(state), null, 2)
+  if (new TextEncoder().encode(content).byteLength > MAX_FILE_BYTES) {
+    throw new Error('Library exceeds the 5 MiB limit. Remove templates or shorten their text before importing.')
+  }
+  return content
+}
+
 export const normalize = (value: string) => value.normalize('NFKC').trim().toLocaleLowerCase('en-US')
 export const newId = (): string => crypto.randomUUID()
 export const defaultHotkey = (platform: string) => platform === 'darwin' ? 'Command+Shift+Space' : 'Control+Shift+Space'

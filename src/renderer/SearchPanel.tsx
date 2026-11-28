@@ -24,7 +24,7 @@ export function SearchPanel({ data, fail }: { data: Snapshot; fail: (error: unkn
     if (busy) return
     setBusy(true)
     setError('')
-    try { await unwrap(window.parasedock.copy(item.id, values)) }
+    try { await unwrap(window.parasedock.copy(item.id, Object.entries(values))) }
     catch (error) { setError(error instanceof Error ? error.message : String(error)) }
     finally { setBusy(false) }
   }
@@ -36,6 +36,7 @@ export function SearchPanel({ data, fail }: { data: Snapshot; fail: (error: unkn
   }
   const keyboard = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (event.key === 'Enter' && event.repeat) { event.preventDefault(); return }
     if (event.key === 'Escape') { event.preventDefault(); close() }
     if (template) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

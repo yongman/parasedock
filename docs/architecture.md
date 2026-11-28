@@ -21,7 +21,9 @@ flowchart LR
 
 Each IPC checks the sender is a known window, its main frame, and the exact bundled document (or exact loopback development URL). Management mutations and import/export additionally require the manager window. Zod validates inputs. No channel accepts a shell command, arbitrary filename, URL, raw clipboard text, or caller-defined channel.
 
-Renderer requests a copy using only a template ID and values. Main validates required fields, persists recent use, awaits the OS clipboard write, then hides search. A single-copy guard prevents overlapping submissions. Clipboard failures are returned to the UI without hiding search. Cancel, blur, selection, and preview never write the clipboard. Production code never reads it.
+Renderer requests a copy using only a template ID and bounded name/value tuples. Entries preserve prototype-like variable names across the context bridge and IPC; main reconstructs own properties without invoking prototype setters. Main validates required fields, persists recent use, awaits the OS clipboard write, then hides search. A single-copy guard prevents overlapping submissions. Repeated Enter keydowns suppress default form submission, so opening a variable preview requires releasing Enter before a new press can confirm it. Clipboard failures are returned to the UI without hiding search. Cancel, blur, selection, and preview never write the clipboard. Production code never reads it.
+
+Blur hides only the search window. Explicit dismissal or successful copy can hide the macOS application to restore an external app only when the manager is hidden. A visible manager remains available when switching back from search.
 
 ## Offline boundary
 
@@ -45,10 +47,10 @@ Main's native dialogs select regular files up to 5 MiB. CSV supports quoted newl
 
 Each preview has a random, single-use token bound to the library state. Main retains parsed rows; renderer cannot forge them or inject paths. Intervening library changes, including recent use, invalidate previews. Cancellation leaves state intact.
 
-Merge reuses categories by normalized name and handles existing and within-file conflicts. Full restore requires UI confirmation, restores all version-1 fields, and adapts Command/Control for the target OS. Shortcut conflict rejects restore without data loss.
+Preview and apply share a merge plan that reuses categories by normalized name and handles existing and within-file conflicts. The selected conflict policy determines the resulting count; exceeding 5,000 templates, 100 categories, or the persisted 5 MiB bound shows an actionable preview error and disables Apply. Main enforces the same plan even if the UI is bypassed. The interface displays at most 100 issue rows while retaining the full diagnostic count. Full restore requires UI confirmation, restores all version-1 fields, and adapts Command/Control for the target OS. Shortcut conflict rejects restore without data loss.
 
 ## Release boundaries
 
-CI validates source, tests, and native unpacked builds. Release validates its tag against the package version, builds on native hosted runners, collects both platforms, then publishes. Build jobs have read-only access; only publish has `contents: write`. Windows is unsigned; macOS explicitly uses ad-hoc signing with hardened runtime and notarization disabled, requiring no certificate. Manual dispatch names an existing tag.
+CI validates source, tests, and native unpacked builds, including the search-to-manager regression on Windows and macOS. Release validates the full tag ref against the package version and peels annotated tags to their commit SHA. Both native builds and the publish checkout use that SHA. Before publishing, `scripts/release.mjs` fetches the full tag again, rejects a changed commit, and requires exactly six nonempty Windows/macOS artifact files. Regression tests exercise same-named branches, lightweight/annotated tags, moved tags, and each missing artifact against temporary Git repositories. Build jobs have read-only access; only publish has `contents: write`. Windows is unsigned; macOS explicitly uses ad-hoc signing with hardened runtime and notarization disabled, requiring no certificate. Manual dispatch names an existing tag.
 
 A Linux test or native package build does not imply native runtime acceptance. See the manual acceptance guide.

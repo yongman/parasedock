@@ -1,6 +1,6 @@
 import { mkdirSync, openSync, writeFileSync, fsyncSync, closeSync, renameSync, readFileSync, existsSync, unlinkSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { MAX_FILE_BYTES, initialLibrary, stateSchema, type Library } from '../core/model'
+import { MAX_FILE_BYTES, initialLibrary, serializeLibrary, stateSchema, type Library } from '../core/model'
 
 export class LibraryStore {
   private state: Library
@@ -19,8 +19,7 @@ export class LibraryStore {
   }
   save(value: Library) {
     const parsed = stateSchema.parse(value)
-    const content = JSON.stringify(parsed, null, 2)
-    if (Buffer.byteLength(content) > MAX_FILE_BYTES) throw new Error('Library exceeds the 5 MiB limit.')
+    const content = serializeLibrary(parsed)
     mkdirSync(dirname(this.path), { recursive: true, mode: 0o700 })
     const temporary = `${this.path}.${process.pid}.tmp`
     let descriptor: number | undefined

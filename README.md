@@ -80,7 +80,7 @@ npx electron-builder --mac --x64 --arm64 --publish never # run on macOS
 
 PRs and pushes to `main` run lint, type checking, unit tests, a production build, Electron E2E on Linux, and unpacked native builds on Windows/macOS.
 
-The `Release` workflow builds **Windows x64 NSIS `.exe` and `.zip`**, plus **macOS Intel and Apple Silicon `.dmg` and `.zip`**. Assets are published only after both platforms build. It runs on a `v*` tag or manually with an existing matching version tag. `package.json` must match the tag without `v`. Manual reruns replace assets on that release.
+The `Release` workflow builds **Windows x64 NSIS `.exe` and `.zip`**, plus **macOS Intel and Apple Silicon `.dmg` and `.zip`**. It resolves the full tag ref to a commit SHA and pins both native builds to that commit. Before publishing, it fetches the tag again, rejects a changed commit, and requires all six exact, nonempty artifact filenames. It runs on a `v*` tag or manually with an existing matching version tag. `package.json` must match the tag without `v`. Manual reruns replace assets on that release.
 
 For the first release, merge the reviewed PR, tag that commit `v0.1.0`, and push the tag. There is no updater or runtime release check.
 
@@ -92,7 +92,7 @@ Windows packages are **unsigned**; macOS uses **ad-hoc signing without notarizat
 - **Sandboxed preload** exposes typed actions and scoped subscriptions. Renderer code has no Node.js, arbitrary filesystem, shell, URL, or clipboard access.
 - **React renderer** has a frameless search window and a separate manager. A shared TypeScript core handles search, variables, mutations, schema validation, and CSV.
 - **Persistence** writes `library.json` under Electron's `userData`: normally `%APPDATA%/ParaseDock` on Windows and `~/Library/Application Support/ParaseDock` on macOS (casing follows the Electron application name). Saves flush a private temporary file then rename it. Corrupt data is preserved and reported on startup.
-- **Focus return** hides search after copy/cancel, and hides the app on macOS. Windows relies on foreground-window restoration. Focus is best effort without accessibility automation.
+- **Focus return** hides search after copy/cancel. On macOS, explicit copy/cancel hides the app only when the manager is hidden; blur hides search alone so switching to the manager keeps it visible. Windows relies on foreground-window restoration. Focus is best effort without accessibility automation.
 
 See [docs/architecture.md](docs/architecture.md) and [docs/manual-acceptance.md](docs/manual-acceptance.md).
 

@@ -1,7 +1,6 @@
 import { z } from 'zod'
-import { MAX_FILE_BYTES, newId, normalize, stateSchema, templateSchema, variableSchema, type Library, type Template } from './model'
+import { MAX_FILE_BYTES, MAX_TEMPLATES, newId, normalize, serializeLibrary, stateSchema, templateSchema, variableSchema, type Library, type Template } from './model'
 import { definitions } from './variables'
-import { uniqueName } from './commands'
 
 export type ConflictStrategy = 'skip' | 'keepBoth' | 'replace'
 export type ImportRow = { line: number; template: Template; category: string | null }
@@ -118,29 +117,59 @@ export function previewImport(text: string, format: 'csv' | 'json', library: Lib
   return report
 }
 
-export function mergeImport(library: Library, report: ImportReport, strategy: ConflictStrategy): Library {
+export type ImportPlan = { templateCount: number } & (
+  { state: Library; error: null } | { state: null; error: string }
+)
+
+export function planImport(library: Library, report: ImportReport, strategy: ConflictStrategy): ImportPlan {
   const state = structuredClone(library)
+  const names = new Map(state.templates.map((template, index) => [normalize(template.name), index]))
+  const categories = new Map(state.categories.map((category) => [normalize(category.name), category]))
   for (const row of report.rows) {
-    const existing = state.templates.findIndex((template) => normalize(template.name) === normalize(row.template.name))
-    if (existing >= 0 && strategy === 'skip') continue
+    const existing = names.get(normalize(row.template.name))
+    if (existing !== undefined && strategy === 'skip') continue
     let categoryId: string | null = null
     if (row.category) {
-      let category = state.categories.find((category) => normalize(category.name) === normalize(row.category!))
-      if (!category) { category = { id: newId(), name: row.category }; state.categories.push(category) }
+      let category = categories.get(normalize(row.category))
+      if (!category) {
+        category = { id: newId(), name: row.category }
+        state.categories.push(category)
+        categories.set(normalize(row.category), category)
+      }
       categoryId = category.id
     }
     const template = { ...structuredClone(row.template), id: newId(), categoryId }
-    if (existing >= 0 && strategy === 'replace') {
+    if (existing !== undefined && strategy === 'replace') {
       template.id = state.templates[existing].id
       state.templates[existing] = template
     } else {
-      if (existing >= 0) template.name = uniqueName(template.name, state.templates)
+      let suffix = 2
+      while (names.has(normalize(template.name))) template.name = `${row.template.name.slice(0, 100)} (${suffix++})`
+      names.set(normalize(template.name), state.templates.length)
       state.templates.push(template)
     }
   }
-  return stateSchema.parse(state)
+  const templateCount = state.templates.length
+  if (templateCount > MAX_TEMPLATES) {
+    return { state: null, templateCount, error: `This import would create ${templateCount.toLocaleString('en-US')} templates; the library limit is 5,000. Choose Skip or Replace for conflicts, remove templates, or split the file.` }
+  }
+  if (state.categories.length > 100) {
+    return { state: null, templateCount, error: 'This import exceeds the 100-category limit. Reuse existing categories or remove unused categories.' }
+  }
+  try {
+    serializeLibrary(state)
+    return { state, templateCount, error: null }
+  } catch (error) {
+    return { state: null, templateCount, error: error instanceof Error ? error.message : 'The merged library is invalid.' }
+  }
+}
+
+export function mergeImport(library: Library, report: ImportReport, strategy: ConflictStrategy): Library {
+  const plan = planImport(library, report, strategy)
+  if (plan.error !== null) throw new Error(plan.error)
+  return plan.state
 }
 
 export function exportBackup(state: Library) {
-  return JSON.stringify(stateSchema.parse(state), null, 2)
+  return serializeLibrary(state)
 }

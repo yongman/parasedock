@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { exportBackup, mergeImport, parseCsv, previewImport } from '../../src/core/imports'
-import { initialLibrary, MAX_FILE_BYTES, stateSchema } from '../../src/core/model'
+import { exportBackup, mergeImport, parseCsv, planImport, previewImport } from '../../src/core/imports'
+import { initialLibrary, MAX_FILE_BYTES, MAX_TEMPLATES, newId, stateSchema } from '../../src/core/model'
 
 describe('backup interoperability', () => {
   it('round-trips every field, Unicode, line endings, defaults, preferences, and history', () => {
@@ -18,6 +18,69 @@ describe('backup interoperability', () => {
     expect(previewImport('{', 'json', library).issues[0].reason).toContain('Invalid backup')
     expect(previewImport('{"version":2}', 'json', library).rows).toEqual([])
     expect(() => previewImport('x'.repeat(MAX_FILE_BYTES + 1), 'csv', library)).toThrow(/5 MiB/u)
+  })
+})
+
+describe('import preflight', () => {
+  const nearCapacity = () => {
+    const library = initialLibrary('win32')
+    library.templates = Array.from({ length: MAX_TEMPLATES - 1 }, (_, index) => ({
+      ...library.templates[0], id: newId(), name: `Existing ${index}`,
+    }))
+    return library
+  }
+  it('rejects 5,001 valid CSV rows during planning and application without mutating the library', () => {
+    const library = initialLibrary('win32')
+    library.templates = []
+    const report = previewImport(`name,body\n${Array.from({ length: 5001 }, (_, index) => `New ${index},text`).join('\n')}`, 'csv', library)
+    expect(report.issues).toEqual([])
+    expect(report.rows).toHaveLength(5001)
+    const plan = planImport(library, report, 'skip')
+    expect(plan.templateCount).toBe(5001)
+    expect(plan.state).toBeNull()
+    expect(plan.error).toMatch(/5,001.*5,000.*split/u)
+    expect(() => mergeImport(library, report, 'skip')).toThrow(plan.error!)
+    expect(library.templates).toEqual([])
+  })
+  it.each(['skip', 'replace'] as const)('allows %s at exactly 5,000 templates including within-file collisions', (strategy) => {
+    const library = nearCapacity()
+    const report = previewImport('name,body\nExisting 0,replaced\nNew,first\nNew,last', 'csv', library)
+    const plan = planImport(library, report, strategy)
+    expect(plan.error).toBeNull()
+    expect(plan.templateCount).toBe(5000)
+    const applied = mergeImport(library, report, strategy)
+    expect(applied.templates.map((template) => ({ ...template, id: '' }))).toEqual(plan.state?.templates.map((template) => ({ ...template, id: '' })))
+    expect(applied.templates.at(-1)?.body).toBe(strategy === 'skip' ? 'first' : 'last')
+    expect(library.templates).toHaveLength(4999)
+  })
+  it('allows keepBoth at the limit and blocks it when an additional duplicate would exceed the limit', () => {
+    const library = nearCapacity()
+    const single = previewImport('name,body\nExisting 0,duplicate', 'csv', library)
+    const allowed = planImport(library, single, 'keepBoth')
+    expect(allowed.error).toBeNull()
+    expect(allowed.state?.templates.at(-1)?.name).toBe('Existing 0 (2)')
+    const report = previewImport('name,body\nExisting 0,duplicate\nNew,text', 'csv', library)
+    expect(planImport(library, report, 'keepBoth').templateCount).toBe(5001)
+    expect(planImport(library, report, 'keepBoth').error).toContain('5,000')
+    expect(() => mergeImport(library, report, 'keepBoth')).toThrow(/5,000/u)
+  })
+  it('detects persisted-size overflow even when the input CSV is smaller than 5 MiB', () => {
+    const library = initialLibrary('win32')
+    library.templates[0].body = 'x'.repeat(100_000)
+    library.templates = Array.from({ length: 50 }, (_, index) => ({ ...library.templates[0], id: newId(), name: `Large ${index}` }))
+    const csv = `name,body\n${Array.from({ length: 4 }, (_, index) => `New ${index},${'y'.repeat(100_000)}`).join('\n')}`
+    const report = previewImport(csv, 'csv', library)
+    const plan = planImport(library, report, 'skip')
+    expect(plan.error).toContain('5 MiB')
+    expect(() => mergeImport(library, report, 'skip')).toThrow(plan.error!)
+  })
+  it('checks category capacity after skip, replace, and keepBoth resolution', () => {
+    const library = initialLibrary('win32')
+    library.categories = Array.from({ length: 100 }, (_, index) => ({ id: newId(), name: `Category ${index}` }))
+    library.templates = [library.templates[0]]
+    const report = previewImport('name,body,category\nA warm welcome,text,Extra', 'csv', library)
+    expect(planImport(library, report, 'skip').error).toBeNull()
+    for (const strategy of ['replace', 'keepBoth'] as const) expect(planImport(library, report, strategy).error).toContain('100-category')
   })
 })
 

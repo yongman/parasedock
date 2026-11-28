@@ -22,25 +22,17 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.version.outputs.commit }}
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - id: version
         name: Validate release version
         shell: bash
-        run: |
-          node --input-type=module <<'NODE'
-          import { readFileSync, appendFileSync } from 'node:fs';
-          const tag = process.env.RELEASE_TAG;
-          const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-          if (!/^v\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/.test(tag) || tag !== `v${version}`) {
-            throw new Error('The tag must match the package version.');
-          }
-          appendFileSync(process.env.GITHUB_OUTPUT, `tag=${tag}\n`);
-          NODE
+        run: node scripts/release.mjs validate
 
   build:
     needs: validate
@@ -60,7 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.validate.outputs.tag }}
+          ref: ${{ needs.validate.outputs.commit }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -88,7 +80,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+      RELEASE_COMMIT: ${{ needs.validate.outputs.commit }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.commit }}
       - uses: actions/download-artifact@v4
         with:
           pattern: desktop-*
@@ -97,10 +93,7 @@ jobs:
       - name: Verify both platforms and publish
         shell: bash
         run: |
-          test -n "$(find artifacts -name '*.exe' -print -quit)"
-          test -n "$(find artifacts -name '*.dmg' -print -quit)"
-          test -n "$(find artifacts -name '*mac*x64.zip' -print -quit)"
-          test -n "$(find artifacts -name '*mac*arm64.zip' -print -quit)"
+          node scripts/release.mjs verify artifacts
           if ! gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
             gh release create "$RELEASE_TAG" --verify-tag --title "ParaseDock $RELEASE_TAG" --generate-notes --draft
           fi

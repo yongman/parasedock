@@ -11,7 +11,7 @@ export type Preview = ImportReport & { token: string; filename: string }
 export interface DesktopApi {
   snapshot(): Promise<Result<Snapshot>>
   command(command: Command): Promise<Result<Snapshot>>
-  copy(id: string, values: Record<string, string>): Promise<Result<void>>
+  copy(id: string, values: [string, string][]): Promise<Result<void>>
   hide(): Promise<Result<void>>
   open(view: View): Promise<Result<void>>
   previewImport(): Promise<Result<Preview | null>>

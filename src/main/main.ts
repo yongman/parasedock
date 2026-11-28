@@ -10,7 +10,8 @@ import { MAX_FILE_BYTES, type Library } from '../core/model'
 import type { Result, Snapshot, View } from '../core/api'
 import { LibraryStore } from './store'
 import { HotkeyController } from './hotkey'
-import { confirmCopy } from './copy'
+import { confirmCopy, parseCopyValues } from './copy'
+import { hideSearchWindow } from './windows'
 
 const dataDir = process.env.PARASEDOCK_DATA_DIR
 if (dataDir) app.setPath('userData', dataDir)
@@ -42,9 +43,10 @@ function broadcast() {
   }
 }
 
-function hideSearch() {
-  searchWindow.hide()
-  if (process.platform === 'darwin') app.hide()
+function hideSearch(reason: 'blur' | 'dismiss' = 'dismiss') {
+  hideSearchWindow(reason, {
+    platform: process.platform, search: searchWindow, manager: managerWindow, hideApp: () => app.hide(),
+  })
 }
 
 function open(view: View) {
@@ -104,13 +106,13 @@ function configureIpc() {
   handle('library:copy', false, async (_event, id, values) => {
     if (copyInProgress) throw new Error('A reply is already being copied.')
     const templateId = z.string().uuid().parse(id)
-    const variables = z.record(z.string().max(120), z.string().max(20_000)).refine((value) => Object.keys(value).length <= 100).parse(values)
+    const variables = parseCopyValues(values)
     copyInProgress = true
     try {
       await confirmCopy(store.read(), templateId, variables, {
         save: (state) => { store.save(state); broadcast() },
         writeText: (text) => clipboard.writeText(text),
-        hide: hideSearch,
+        hide: () => hideSearch(),
       })
     } finally { copyInProgress = false }
   })
@@ -200,7 +202,7 @@ function createWindow(kind: 'search' | 'library') {
   if (search) {
     window.setAlwaysOnTop(true, 'floating')
     window.on('blur', () => {
-      if (store.read().settings.closeOnBlur) hideSearch()
+      if (store.read().settings.closeOnBlur) hideSearch('blur')
     })
   }
   if (devUrl) void window.loadURL(`${devUrl}/?view=${kind}`)

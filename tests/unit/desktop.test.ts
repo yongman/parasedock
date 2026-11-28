@@ -6,7 +6,8 @@ import { initialLibrary } from '../../src/core/model'
 import { renderTemplate } from '../../src/core/variables'
 import { LibraryStore } from '../../src/main/store'
 import { HotkeyController } from '../../src/main/hotkey'
-import { confirmCopy } from '../../src/main/copy'
+import { confirmCopy, parseCopyValues } from '../../src/main/copy'
+import { hideSearchWindow } from '../../src/main/windows'
 
 const folders: string[] = []
 afterEach(() => folders.splice(0).forEach((folder) => rmSync(folder, { recursive: true, force: true })))
@@ -81,6 +82,18 @@ describe('shortcut transactions', () => {
 })
 
 describe('clipboard boundary', () => {
+  it('preserves prototype-like names and explicit empty values when validating IPC entries', () => {
+    const entries = [['__proto__', 'custom'], ['constructor', ''], ['toString', 'text'], ['hasOwnProperty', 'own']]
+    const values = parseCopyValues(entries)
+    expect(Object.entries(values)).toEqual(entries)
+    expect(Object.getPrototypeOf(values)).toBe(Object.prototype)
+    expect(Object.hasOwn({}, 'custom')).toBe(false)
+  })
+  it('rejects oversized or malformed copy entries rather than silently discarding them', () => {
+    for (const input of [{ name: 'value' }, [['name']], [['name', 1]], [['x'.repeat(121), 'value']], [['name', 'x'.repeat(20_001)]], Array.from({ length: 101 }, () => ['name', 'value'])]) {
+      expect(() => parseCopyValues(input)).toThrow()
+    }
+  })
   it('never writes during preview, missing-required validation, or persistence failure', async () => {
     const library = initialLibrary('win32')
     const effects = { save: vi.fn(), writeText: vi.fn(async () => {}), hide: vi.fn() }
@@ -128,5 +141,30 @@ describe('clipboard boundary', () => {
       hide,
     })).rejects.toThrow('Clipboard is locked')
     expect(hide).not.toHaveBeenCalled()
+  })
+})
+
+describe('search visibility', () => {
+  it.each(['darwin', 'win32', 'linux'])('hides only search on %s blur even when the manager is hidden', (platform) => {
+    for (const visible of [true, false]) {
+      const effects = { platform, search: { hide: vi.fn() }, manager: { isVisible: () => visible }, hideApp: vi.fn() }
+      hideSearchWindow('blur', effects)
+      expect(effects.search.hide).toHaveBeenCalledOnce()
+      expect(effects.hideApp).not.toHaveBeenCalled()
+    }
+  })
+  it.each(['darwin', 'win32', 'linux'])('preserves a visible manager on %s explicit dismissal', (platform) => {
+    const effects = { platform, search: { hide: vi.fn() }, manager: { isVisible: () => true }, hideApp: vi.fn() }
+    hideSearchWindow('dismiss', effects)
+    expect(effects.search.hide).toHaveBeenCalledOnce()
+    expect(effects.hideApp).not.toHaveBeenCalled()
+  })
+  it('hides the macOS app after explicit dismissal only when its manager is hidden', () => {
+    const events: string[] = []
+    hideSearchWindow('dismiss', {
+      platform: 'darwin', search: { hide: () => events.push('search') },
+      manager: { isVisible: () => false }, hideApp: () => events.push('app'),
+    })
+    expect(events).toEqual(['search', 'app'])
   })
 })
