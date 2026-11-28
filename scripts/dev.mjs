@@ -16,7 +16,7 @@ const server = await createServer()
 await server.listen()
 const child = spawn(electron, ['.'], {
   stdio: 'inherit',
-  env: { ...process.env, PARASEDOCK_DEV_URL: 'http://127.0.0.1:5173' },
+  env: { ...process.env, PHRASEDOCK_DEV_URL: 'http://127.0.0.1:5173' },
 })
 const close = async () => {
   child.kill()

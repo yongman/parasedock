@@ -12,7 +12,7 @@ import { hideSearchWindow } from '../../src/main/windows'
 const folders: string[] = []
 afterEach(() => folders.splice(0).forEach((folder) => rmSync(folder, { recursive: true, force: true })))
 const tempPath = () => {
-  const folder = mkdtempSync(join(tmpdir(), 'parasedock-unit-'))
+  const folder = mkdtempSync(join(tmpdir(), 'phrasedock-unit-'))
   folders.push(folder)
   return join(folder, 'nested', 'library.json')
 }

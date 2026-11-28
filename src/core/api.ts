@@ -28,5 +28,5 @@ export async function unwrap<T>(result: Promise<Result<T>>): Promise<T> {
 }
 
 declare global {
-  interface Window { parasedock: DesktopApi }
+  interface Window { phrasedock: DesktopApi }
 }

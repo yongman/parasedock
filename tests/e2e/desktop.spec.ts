@@ -1,5 +1,5 @@
 import { _electron as electron, test, expect, type ElectronApplication, type Page } from '@playwright/test'
-import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readdir, rm, writeFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -11,12 +11,19 @@ let search: Page
 let folder: string
 let pageErrors: string[] = []
 
-async function launch() {
+async function launch(profile: 'override' | 'legacy' | 'default' = 'override') {
+  const executablePath = process.env.PHRASEDOCK_EXECUTABLE ?? process.env.PARASEDOCK_EXECUTABLE
+  const env = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined))
+  env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
+  delete env.PHRASEDOCK_DATA_DIR
+  delete env.PARASEDOCK_DATA_DIR
+  if (profile === 'default') env.XDG_CONFIG_HOME = join(folder, 'app-data')
+  else env[profile === 'legacy' ? 'PARASEDOCK_DATA_DIR' : 'PHRASEDOCK_DATA_DIR'] = folder
   application = await electron.launch({
-    executablePath: process.env.PARASEDOCK_EXECUTABLE,
+    executablePath,
     cwd: root,
-    args: [...(process.env.PARASEDOCK_EXECUTABLE ? [] : ['.']), ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
-    env: { ...process.env, PARASEDOCK_DATA_DIR: folder, ELECTRON_DISABLE_SECURITY_WARNINGS: 'true' },
+    args: [...(executablePath ? [] : ['.']), ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+    env,
   })
   await expect.poll(() => application.windows().some((page) => page.url().includes('view=library'))).toBe(true)
   manager = application.windows().find((page) => page.url().includes('view=library'))!
@@ -62,13 +69,46 @@ async function chooseImport(path: string) {
 
 test.beforeEach(async () => {
   pageErrors = []
-  folder = await mkdtemp(join(tmpdir(), 'parasedock-e2e-'))
+  folder = await mkdtemp(join(tmpdir(), 'phrasedock-e2e-'))
   await launch()
 })
 test.afterEach(async () => {
   await application?.close()
   await rm(folder, { recursive: true, force: true })
   expect(pageErrors).toEqual([])
+})
+
+test('legacy data override reopens the existing library after the rename', async () => {
+  const before = await manager.evaluate(() => window.phrasedock.snapshot())
+  await application.close()
+  await launch('legacy')
+  expect(await manager.evaluate(() => window.phrasedock.snapshot())).toEqual(before)
+  expect(await application.evaluate(({ app }) => app.getPath('userData'))).toBe(folder)
+})
+
+test('renamed application reuses the original default profile without reseeding', async () => {
+  test.skip(process.platform !== 'linux', 'Uses an isolated XDG_CONFIG_HOME; native profile reuse is also in the manual checklist.')
+  const saved = JSON.parse(await readFile(join(folder, 'library.json'), 'utf8'))
+  saved.templates[0].body = 'Existing reply 中文 👋'
+  saved.templates[0].favorite = true
+  saved.settings.closeOnBlur = false
+  saved.settings.hotkey = 'Alt+Shift+R'
+  const originalDirectory = join(folder, 'app-data', 'ParaseDock')
+  await mkdir(originalDirectory, { recursive: true })
+  await writeFile(join(originalDirectory, 'library.json'), JSON.stringify(saved))
+  await application.close()
+  for (let restart = 0; restart < 2; restart++) {
+    await launch('default')
+    const identity = await application.evaluate(({ app }) => ({
+      name: app.getName(), userData: app.getPath('userData'), sessionData: app.getPath('sessionData'),
+    }))
+    expect(identity).toEqual({ name: 'PhraseDock', userData: originalDirectory, sessionData: originalDirectory })
+    const snapshot = await manager.evaluate(() => window.phrasedock.snapshot())
+    expect(snapshot.ok && snapshot.value.library).toEqual(saved)
+    expect(await readFile(join(originalDirectory, 'library.json'), 'utf8')).toBe(JSON.stringify(saved))
+    expect(await readdir(join(folder, 'app-data'))).not.toContain('PhraseDock')
+    if (restart === 0) await application.close()
+  }
 })
 
 test('keyboard search copies exact Unicode and multiline text; Escape and blur preserve the system clipboard', async () => {
@@ -243,7 +283,7 @@ test('previews invalid CSV rows and same-name conflicts and imports only after c
   await expect(manager.locator('.import-summary')).toContainText('1 name conflicts')
   await expect(manager.locator('.import-issues')).toContainText('Line 3:')
   const before = await manager.evaluate(async () => {
-    const snapshot = await window.parasedock.snapshot()
+    const snapshot = await window.phrasedock.snapshot()
     return snapshot.ok ? snapshot.value.library.templates.length : -1
   })
   expect(before).toBe(3)
@@ -262,12 +302,12 @@ test('import preview blocks over-capacity CSV before apply and bounds visible pr
   await expect(manager.getByRole('alert')).toContainText('5,004 templates')
   await expect(manager.getByRole('alert')).toContainText('split the file')
   await expect(manager.getByRole('button', { name: 'Import valid templates' })).toBeDisabled()
-  const result = await manager.evaluate(() => window.parasedock.snapshot())
+  const result = await manager.evaluate(() => window.phrasedock.snapshot())
   expect(result.ok && result.value.library.templates.length).toBe(3)
   const bypass = await manager.evaluate(async () => {
-    const preview = await window.parasedock.previewImport()
+    const preview = await window.phrasedock.previewImport()
     if (!preview.ok || !preview.value) throw new Error('Expected an import preview')
-    return window.parasedock.applyImport(preview.value.token, 'skip', 'merge')
+    return window.phrasedock.applyImport(preview.value.token, 'skip', 'merge')
   })
   expect(bypass.ok).toBe(false)
   if (!bypass.ok) expect(bypass.error).toContain('5,000')
@@ -283,7 +323,7 @@ test('import preview blocks over-capacity CSV before apply and bounds visible pr
 
 test('import preview recomputes capacity for skip, replace and keepBoth at the library limit', async () => {
   const backup = await manager.evaluate(async () => {
-    const snapshot = await window.parasedock.snapshot()
+    const snapshot = await window.phrasedock.snapshot()
     if (!snapshot.ok) throw new Error(snapshot.error)
     const library = snapshot.value.library
     library.templates = Array.from({ length: 4999 }, (_, index) => ({ ...library.templates[0], id: crypto.randomUUID(), name: `Existing ${index}` }))
@@ -309,7 +349,7 @@ test('import preview recomputes capacity for skip, replace and keepBoth at the l
   await expect(apply).toBeEnabled()
   await expect(manager.locator('.import-preview')).toContainText('5,000 templates after import')
   await apply.click()
-  const applied = await manager.evaluate(() => window.parasedock.snapshot())
+  const applied = await manager.evaluate(() => window.phrasedock.snapshot())
   expect(applied.ok && applied.value.library.templates.length).toBe(5000)
   expect(applied.ok && applied.value.library.templates.at(-1)?.body).toBe('last')
 })
@@ -373,18 +413,18 @@ for (const rows of [4997, 5001]) {
     if (rows === 4997) {
       await manager.getByRole('button', { name: 'Import valid templates' }).click()
       await expect(manager.getByRole('status')).toContainText('Valid templates imported')
-      const applied = await manager.evaluate(() => window.parasedock.snapshot())
+      const applied = await manager.evaluate(() => window.phrasedock.snapshot())
       expect(applied.ok && applied.value.library.templates.length).toBe(5000)
       expect(applied.ok && applied.value.library.templates.at(-1)?.name).toBe('Same (4997)')
     } else {
       const bypass = await manager.evaluate(async () => {
-        const preview = await window.parasedock.previewImport()
+        const preview = await window.phrasedock.previewImport()
         if (!preview.ok || !preview.value) throw new Error('Expected an import preview')
-        return window.parasedock.applyImport(preview.value.token, 'keepBoth', 'merge')
+        return window.phrasedock.applyImport(preview.value.token, 'keepBoth', 'merge')
       })
       expect(bypass.ok).toBe(false)
       if (!bypass.ok) expect(bypass.error).toContain('5,004 templates')
-      const snapshot = await manager.evaluate(() => window.parasedock.snapshot())
+      const snapshot = await manager.evaluate(() => window.phrasedock.snapshot())
       expect(snapshot.ok && snapshot.value.library.templates.length).toBe(3)
     }
   })
@@ -407,16 +447,16 @@ test('exports a complete backup and restores settings, variables, and categories
   await expect(manager.getByRole('button', { name: 'Restore backup', exact: true })).toBeDisabled()
   await manager.getByRole('checkbox', { name: /Replace my entire/u }).check()
   await manager.getByRole('button', { name: 'Restore backup', exact: true }).click()
-  const restored = await manager.evaluate(() => window.parasedock.snapshot())
+  const restored = await manager.evaluate(() => window.phrasedock.snapshot())
   expect(restored.ok && restored.value.library).toEqual(state)
 })
 
 test('rejects malformed IPC and remote requests while offline create and copy still work', async () => {
-  const result = await manager.evaluate(() => window.parasedock.command({ type: 'settings', settings: { hotkey: '', closeOnBlur: true } }))
+  const result = await manager.evaluate(() => window.phrasedock.command({ type: 'settings', settings: { hotkey: '', closeOnBlur: true } }))
   expect(result.ok).toBe(false)
   expect(await manager.evaluate(() => typeof (window as unknown as { require?: unknown }).require)).toBe('undefined')
   expect(await manager.evaluate(() => typeof (window as unknown as { process?: unknown }).process)).toBe('undefined')
-  const unauthorized = await search.evaluate(() => window.parasedock.command({ type: 'undoDelete' }))
+  const unauthorized = await search.evaluate(() => window.phrasedock.command({ type: 'undoDelete' }))
   expect(unauthorized.ok).toBe(false)
   if (!unauthorized.ok) expect(unauthorized.error).toContain('cannot perform')
   const blocked = await manager.evaluate(async () => {
@@ -440,7 +480,7 @@ test('canceling an import and applying a stale preview leave the library intact'
   await writeFile(path, 'name,body\nDo not add,unchanged')
   await chooseImport(path)
   await manager.getByRole('button', { name: 'Cancel import' }).click()
-  let state = await manager.evaluate(() => window.parasedock.snapshot())
+  let state = await manager.evaluate(() => window.phrasedock.snapshot())
   expect(state.ok && state.value.library.templates.length).toBe(3)
   await chooseImport(path)
   await openSearch('hello')
@@ -448,12 +488,12 @@ test('canceling an import and applying a stale preview leave the library intact'
   await expect.poll(hiddenSearch).toBe(true)
   await manager.getByRole('button', { name: 'Import valid templates' }).click()
   await expect(manager.getByRole('alert')).toContainText('library changed')
-  state = await manager.evaluate(() => window.parasedock.snapshot())
+  state = await manager.evaluate(() => window.phrasedock.snapshot())
   expect(state.ok && state.value.library.templates.length).toBe(3)
 })
 
 test('native shortcut conflict rolls back settings and the tray fallback remains available', async () => {
-  const previous = await manager.evaluate(() => window.parasedock.snapshot())
+  const previous = await manager.evaluate(() => window.phrasedock.snapshot())
   await application.evaluate(({ globalShortcut }) => {
     if (!globalShortcut.register('Alt+Shift+T', () => {})) throw new Error('Could not reserve the test accelerator')
   })
@@ -461,7 +501,7 @@ test('native shortcut conflict rolls back settings and the tray fallback remains
   await manager.getByRole('textbox', { name: 'Global keyboard shortcut' }).fill('Alt+Shift+T')
   await manager.getByRole('button', { name: 'Save settings' }).click()
   await expect(manager.getByRole('alert').first()).toContainText('unavailable')
-  const after = await manager.evaluate(() => window.parasedock.snapshot())
+  const after = await manager.evaluate(() => window.phrasedock.snapshot())
   expect(after.ok && after.value.library.settings).toEqual(previous.ok && previous.value.library.settings)
   expect(after.ok && after.value.status.activeHotkey).toBe(previous.ok && previous.value.status.activeHotkey)
   await openSearch('hello')
@@ -472,10 +512,12 @@ test('native shortcut conflict rolls back settings and the tray fallback remains
 
 test('renders library, settings, search and preview without overflow at native window sizes', async () => {
   const testInfo = test.info()
-  expect(await manager.title()).toBe('ParaseDock')
+  expect(await manager.title()).toBe('PhraseDock')
+  await expect(manager.locator('.brand strong')).toHaveText('PhraseDock')
   await manager.screenshot({ path: testInfo.outputPath('library.png') })
   expect(await manager.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await manager.getByRole('button', { name: 'Settings', exact: true }).click()
+  await expect(manager.locator('.privacy-block')).toContainText('Closing a window keeps PhraseDock in the tray / menu bar.')
   await manager.screenshot({ path: testInfo.outputPath('settings.png') })
   await manager.getByRole('button', { name: 'Templates', exact: false }).first().click()
   await application.evaluate(({ BrowserWindow }) => {
@@ -485,6 +527,8 @@ test('renders library, settings, search and preview without overflow at native w
   await manager.screenshot({ path: testInfo.outputPath('library-minimum.png') })
   expect(await manager.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await openSearch()
+  expect(await search.title()).toBe('PhraseDock')
+  await expect(search.locator('.mini-brand')).toHaveText('PhraseDock')
   await search.screenshot({ path: testInfo.outputPath('search.png') })
   await search.getByRole('textbox', { name: 'Search replies' }).fill('delivery')
   await search.keyboard.press('Enter')

@@ -25,9 +25,9 @@ if (command === 'validate') {
 } else {
   const artifacts = process.argv[3] ?? 'artifacts'
   const expected = [
-    `ParaseDock-${version}-win-x64.exe`,
-    `ParaseDock-${version}-win-x64.zip`,
-    ...['x64', 'arm64'].flatMap((arch) => ['dmg', 'zip'].map((ext) => `ParaseDock-${version}-mac-${arch}.${ext}`)),
+    `PhraseDock-${version}-win-x64.exe`,
+    `PhraseDock-${version}-win-x64.zip`,
+    ...['x64', 'arm64'].flatMap((arch) => ['dmg', 'zip'].map((ext) => `PhraseDock-${version}-mac-${arch}.${ext}`)),
   ].sort()
   const actual = readdirSync(artifacts).sort()
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {

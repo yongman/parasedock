@@ -1,8 +1,12 @@
 {
-  "name": "parasedock",
-  "productName": "ParaseDock",
+  "name": "phrasedock",
+  "productName": "PhraseDock",
   "version": "0.1.0",
   "description": "Private, offline quick replies for Windows and macOS.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yongman/phrasedock.git"
+  },
   "author": "Ray Yan",
   "license": "MIT",
   "private": true,

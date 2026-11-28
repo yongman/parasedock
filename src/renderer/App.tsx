@@ -22,22 +22,22 @@ export function App() {
   const fail = useCallback((error: unknown) => setMessage({ text: error instanceof Error ? error.message : String(error), error: true }), [])
   const notice = useCallback((text: string) => setMessage({ text, error: false }), [])
   useEffect(() => {
-    if (!window.parasedock) { fail(new Error('Open ParaseDock in the desktop app.')); return }
-    const offChanged = window.parasedock.onChanged(setData)
-    const offOpen = window.parasedock.onOpen((next) => { setView(next); setMessage(undefined); setOpened((value) => value + 1) })
-    void unwrap(window.parasedock.snapshot()).then(setData).catch(fail)
+    if (!window.phrasedock) { fail(new Error('Open PhraseDock in the desktop app.')); return }
+    const offChanged = window.phrasedock.onChanged(setData)
+    const offOpen = window.phrasedock.onOpen((next) => { setView(next); setMessage(undefined); setOpened((value) => value + 1) })
+    void unwrap(window.phrasedock.snapshot()).then(setData).catch(fail)
     return () => { offChanged(); offOpen() }
   }, [fail])
   const run = useCallback(async (command: Command) => {
-    setData(await unwrap(window.parasedock.command(command)))
+    setData(await unwrap(window.phrasedock.command(command)))
   }, [])
   const actions: Actions = { run, fail, notice }
   if (!data) return <div className="loading" role="status">{message?.text ?? 'Opening your local library…'}</div>
   if (search) return <SearchPanel key={opened} data={data} fail={fail} />
   return <div className="app-shell">
     <aside className="sidebar">
-      <div className="brand"><span className="brand-mark"><Icon name="reply" size={24} /></span><strong>ParaseDock</strong></div>
-      <button className="search-launch" onClick={() => void unwrap(window.parasedock.open('search')).catch(fail)}><Icon name="search" />Quick search <kbd>{data.library.settings.hotkey.replace('Command', '⌘').replace('Control', 'Ctrl').replace('Shift', '⇧').replaceAll('+', ' ')}</kbd></button>
+      <div className="brand"><span className="brand-mark"><Icon name="reply" size={24} /></span><strong>PhraseDock</strong></div>
+      <button className="search-launch" onClick={() => void unwrap(window.phrasedock.open('search')).catch(fail)}><Icon name="search" />Quick search <kbd>{data.library.settings.hotkey.replace('Command', '⌘').replace('Control', 'Ctrl').replace('Shift', '⇧').replaceAll('+', ' ')}</kbd></button>
       <nav aria-label="Main navigation">
         <button className={view === 'library' ? 'nav-item active' : 'nav-item'} onClick={() => setView('library')}><Icon name="library" />Templates<span className="count">{data.library.templates.length}</span></button>
         <button className={view === 'transfer' ? 'nav-item active' : 'nav-item'} onClick={() => setView('transfer')}><Icon name="transfer" />Import & backup</button>

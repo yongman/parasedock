@@ -95,7 +95,7 @@ jobs:
         run: |
           node scripts/release.mjs verify artifacts
           if ! gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --verify-tag --title "ParaseDock $RELEASE_TAG" --generate-notes --draft
+            gh release create "$RELEASE_TAG" --verify-tag --title "PhraseDock $RELEASE_TAG" --generate-notes --draft
           fi
           gh release upload "$RELEASE_TAG" artifacts/* --clobber
           gh release edit "$RELEASE_TAG" --draft=false

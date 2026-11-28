@@ -1,6 +1,6 @@
 import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, session, Tray } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
-import { readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
@@ -13,9 +13,12 @@ import { HotkeyController } from './hotkey'
 import { confirmCopy, parseCopyValues } from './copy'
 import { hideSearchWindow } from './windows'
 
-const dataDir = process.env.PARASEDOCK_DATA_DIR
-if (dataDir) app.setPath('userData', dataDir)
-const devUrl = !app.isPackaged ? process.env.PARASEDOCK_DEV_URL : undefined
+// Keep the original profile directory independently of the displayed product name.
+const dataDir = process.env.PHRASEDOCK_DATA_DIR ?? process.env.PARASEDOCK_DATA_DIR ?? join(app.getPath('appData'), 'ParaseDock')
+mkdirSync(dataDir, { recursive: true, mode: 0o700 })
+app.setPath('userData', dataDir)
+app.setPath('sessionData', dataDir)
+const devUrl = !app.isPackaged ? (process.env.PHRASEDOCK_DEV_URL ?? process.env.PARASEDOCK_DEV_URL) : undefined
 if (devUrl && devUrl !== 'http://127.0.0.1:5173') throw new Error('Only the local development origin is allowed.')
 const indexPath = join(__dirname, '../dist/index.html')
 const allowedDocument = devUrl ?? pathToFileURL(indexPath).href
@@ -129,7 +132,7 @@ function configureIpc() {
     try {
       const selected = await dialog.showOpenDialog(managerWindow, {
         title: 'Preview a backup or CSV', properties: ['openFile'],
-        filters: [{ name: 'ParaseDock imports', extensions: ['json', 'csv'] }],
+        filters: [{ name: 'PhraseDock imports', extensions: ['json', 'csv'] }],
       })
       if (selected.canceled || !selected.filePaths[0]) return null
       const path = selected.filePaths[0]
@@ -170,7 +173,7 @@ function configureIpc() {
     dialogOpen = true
     try {
       const selected = await dialog.showSaveDialog(managerWindow, {
-        title: 'Export a complete backup', defaultPath: `parasedock-${new Date().toISOString().slice(0, 10)}.json`,
+        title: 'Export a complete backup', defaultPath: `phrasedock-${new Date().toISOString().slice(0, 10)}.json`,
         filters: [{ name: 'JSON backup', extensions: ['json'] }],
       })
       if (selected.canceled || !selected.filePath) return false
@@ -186,7 +189,7 @@ function createWindow(kind: 'search' | 'library') {
     width: search ? 730 : 1180, height: search ? 590 : 800,
     minWidth: search ? 560 : 900, minHeight: search ? 420 : 620,
     show: false, frame: !search, resizable: !search,
-    title: 'ParaseDock', backgroundColor: '#ffffff', autoHideMenuBar: true,
+    title: 'PhraseDock', backgroundColor: '#ffffff', autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true,
@@ -253,24 +256,24 @@ else {
       try { hotkeys.change(store.read().settings.hotkey, () => {}) }
       catch { /* The manager and tray remain available when registration fails. */ }
       tray = new Tray(trayIcon())
-      tray.setToolTip('ParaseDock — offline quick replies')
+      tray.setToolTip('PhraseDock — offline quick replies')
       tray.setContextMenu(Menu.buildFromTemplate([
         { label: 'Search replies', click: () => open('search') },
         { label: 'Manage templates', click: () => open('library') },
         { label: 'Settings', click: () => open('settings') },
         { type: 'separator' },
-        { label: 'Quit ParaseDock', click: () => app.quit() },
+        { label: 'Quit PhraseDock', click: () => app.quit() },
       ]))
       tray.on('double-click', () => open('search'))
       if (process.platform === 'darwin') {
         Menu.setApplicationMenu(Menu.buildFromTemplate([
-          { label: 'ParaseDock', submenu: [{ role: 'about' }, { label: 'Search replies', click: () => open('search') }, { role: 'quit' }] },
+          { label: 'PhraseDock', submenu: [{ role: 'about' }, { label: 'Search replies', click: () => open('search') }, { role: 'quit' }] },
           { role: 'editMenu' }, { role: 'windowMenu' },
         ]))
       }
       open('library')
     } catch (error) {
-      dialog.showErrorBox('ParaseDock could not start', `Your local files have been preserved.\n${error instanceof Error ? error.message : String(error)}`)
+      dialog.showErrorBox('PhraseDock could not start', `Your local files have been preserved.\n${error instanceof Error ? error.message : String(error)}`)
       app.quit()
     }
   }).catch((error) => { console.error(error); app.quit() })

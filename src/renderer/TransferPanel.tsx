@@ -16,7 +16,7 @@ export function TransferPanel({ data, setData, actions }: { data: Snapshot; setD
   const choose = async () => {
     setBusy(true)
     try {
-      const result = await unwrap(window.parasedock.previewImport())
+      const result = await unwrap(window.phrasedock.previewImport())
       if (result) { setPreview(result); setMode('merge'); setConfirmed(false) }
     } catch (error) { actions.fail(error) }
     finally { setBusy(false) }
@@ -25,7 +25,7 @@ export function TransferPanel({ data, setData, actions }: { data: Snapshot; setD
     if (!preview || plan?.error) return
     setBusy(true)
     try {
-      setData(await unwrap(window.parasedock.applyImport(preview.token, strategy, mode)))
+      setData(await unwrap(window.phrasedock.applyImport(preview.token, strategy, mode)))
       setPreview(undefined)
       actions.notice(mode === 'restore' ? 'Backup restored, including categories, variables, favorites, history, and settings.' : 'Valid templates imported. Your library is saved.')
     } catch (error) { actions.fail(error) }
@@ -33,7 +33,7 @@ export function TransferPanel({ data, setData, actions }: { data: Snapshot; setD
   }
   return <section className="transfer-page"><header className="page-header"><div><h1>Take your words with you</h1><p>Local files. Simple backups. No account required.</p></div></header>
     <div className="transfer-options"><div><Icon name="transfer" size={27} /><h2>Import templates</h2><p>Preview a JSON backup or CSV before changing your library. Files up to 5 MiB.</p><button className="primary" disabled={busy} onClick={() => void choose()}>Choose a file</button></div><div><Icon name="copy" size={27} /><h2>Back up your library</h2><p>Save all {data.library.templates.length} templates, categories, variables, favorites, recent use, and settings as JSON.</p><button className="secondary" disabled={busy} onClick={() => {
-      setBusy(true); void unwrap(window.parasedock.exportBackup()).then((saved) => { if (saved) actions.notice('Complete JSON backup exported.') }).catch(actions.fail).finally(() => setBusy(false))
+      setBusy(true); void unwrap(window.phrasedock.exportBackup()).then((saved) => { if (saved) actions.notice('Complete JSON backup exported.') }).catch(actions.fail).finally(() => setBusy(false))
     }}>Export JSON backup</button></div></div>
     {preview ? <div className="import-preview"><h2>Review: {preview.filename}</h2><div className="import-summary"><span><strong>{preview.rows.length}</strong> valid templates</span><span><strong>{preview.issues.length}</strong> problem rows</span><span><strong>{preview.conflicts.length}</strong> name conflicts</span></div>
       {plan ? <p className={plan.error ? 'field-error' : 'muted'} role={plan.error ? 'alert' : 'status'}>{plan.error ?? `Your library will contain ${plan.templateCount.toLocaleString('en-US')} templates after import.`}</p> : null}

@@ -10,11 +10,19 @@ Validated on November 28, 2026 using Linux x64, Node.js 26.12.1, Electron 45.5.0
 | `npm run typecheck` | Passed |
 | `npm test` | 62 tests passed across 4 files |
 | `npm run build` | Renderer, main, and sandboxed preload built |
-| `xvfb-run -a npm run test:e2e` | 16 real Electron tests passed |
+| `xvfb-run -a npm run test:e2e` | 18 real Electron tests passed, including rename compatibility |
 | `npx electron-builder --dir --publish never` | Linux unpacked package built |
-| `PARASEDOCK_EXECUTABLE="$PWD/release/linux-unpacked/parasedock" xvfb-run -a npm run test:e2e -- --grep "keyboard search\|holding Enter\|prototype-like\|manager stays visible\|import preview"` | 8 packaged application smoke and regression tests passed |
+| `PHRASEDOCK_EXECUTABLE="$PWD/release/linux-unpacked/phrasedock" xvfb-run -a npm run test:e2e -- --grep "keyboard search\|holding Enter\|prototype-like\|manager stays visible\|import preview\|legacy data override\|renamed application\|renders library"` | 11 packaged application smoke and regression tests passed |
 | `npm audit` and `npm audit --omit=dev` | No known vulnerabilities reported |
 | `actionlint .github/workflows/ci.yml .github/workflows/release.yml` | Both workflows passed validation |
+
+## PhraseDock rename validation
+
+The rename was checked on November 28, 2026 in the Linux environment above. Loading the original package metadata in Electron 45.5.0 confirmed the old application name and default profile were `ParaseDock` and `<appData>/ParaseDock`. Both development and packaged tests then loaded a pre-existing library from that directory, checked the new application name, and reopened it twice without changing the library bytes or creating a `PhraseDock` profile. Existing template text, favorites, and shortcut / blur settings were preserved. A separate restart test verified the legacy `PARASEDOCK_DATA_DIR` override.
+
+The full 18-test development suite and 11 selected packaged tests passed with the renamed preload bridge. Window titles, library and search branding, and settings copy displayed PhraseDock. Screenshots at 1180 × 800, 900 × 620, and 730 × 590 showed no horizontal overflow; page-error collection remained empty. The flow exercised was library → Settings → library → quick search → variable preview, alongside the existing copy, import, export, and persistence checks. Browser plugin not available; validation used the repository's Electron Playwright suite.
+
+The 62 unit tests passed, including release validation for all six `PhraseDock-*` artifacts. Lint, TypeScript, the production build, Linux unpacked packaging, workflow validation, and `git diff --check` passed. The remaining old names are intentional profile / installer identities, compatibility aliases, regression fixtures, and historical release documentation. Windows/macOS installer upgrades and native tray / menu bar behavior still require the rename-upgrade row in `manual-acceptance.md`.
 
 ## Evidence covered
 
