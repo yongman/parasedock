@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { exportBackup, mergeImport, parseCsv, planImport, previewImport } from '../../src/core/imports'
 import { initialLibrary, MAX_FILE_BYTES, MAX_TEMPLATES, newId, stateSchema } from '../../src/core/model'
+import * as model from '../../src/core/model'
+
+afterEach(() => vi.restoreAllMocks())
 
 describe('backup interoperability', () => {
   it('round-trips every field, Unicode, line endings, defaults, preferences, and history', () => {
@@ -82,6 +85,51 @@ describe('import preflight', () => {
     expect(planImport(library, report, 'skip').error).toBeNull()
     for (const strategy of ['replace', 'keepBoth'] as const) expect(planImport(library, report, strategy).error).toContain('100-category')
   })
+  it('keeps 4,997 same-name rows within capacity with a linear normalization budget', () => {
+    const library = initialLibrary('win32')
+    const report = previewImport(`name,body\n${'Same,text\n'.repeat(4997)}`, 'csv', library)
+    const normalize = model.normalize
+    const calls = vi.spyOn(model, 'normalize').mockImplementation((name) => {
+      if (calls.mock.calls.length > report.rows.length * 10) throw new Error('Import normalization budget exceeded.')
+      return normalize(name)
+    })
+    const plan = planImport(library, report, 'keepBoth')
+    expect(plan.error).toBeNull()
+    expect(plan.templateCount).toBe(5000)
+    expect(calls.mock.calls.length).toBeGreaterThan(report.rows.length)
+    expect(plan.state?.templates.slice(3).map((template, index) => template.name === (index ? `Same (${index + 1})` : 'Same')).every(Boolean)).toBe(true)
+    expect(new Set(plan.state?.templates.map((template) => template.id)).size).toBe(5000)
+    expect(library.templates).toHaveLength(3)
+  })
+  it.each(['templates', 'categories'] as const)('rejects excess %s before allocating IDs, cloning, or serializing', (limit) => {
+    const library = initialLibrary('win32')
+    if (limit === 'categories') {
+      library.categories = Array.from({ length: 100 }, (_, index) => ({ id: newId(), name: `Category ${index}` }))
+      for (const template of library.templates) template.categoryId = null
+    }
+    const report = previewImport(limit === 'templates'
+      ? `name,body\n${'Same,text\n'.repeat(5001)}`
+      : 'name,body,category\nSame,text,Extra', 'csv', library)
+    const ids = vi.spyOn(model, 'newId')
+    const clone = vi.spyOn(globalThis, 'structuredClone')
+    const serialize = vi.spyOn(model, 'serializeLibrary')
+    const plan = planImport(library, report, 'keepBoth')
+    expect(plan.state).toBeNull()
+    expect(plan.templateCount).toBe(limit === 'templates' ? 5004 : 4)
+    expect(plan.error).toContain(limit === 'templates' ? '5,004 templates' : '100-category')
+    expect(ids).not.toHaveBeenCalled()
+    expect(clone).not.toHaveBeenCalled()
+    expect(serialize).not.toHaveBeenCalled()
+  })
+  it.each(['skip', 'replace'] as const)('counts 5,001 same-name rows using %s semantics before checking capacity', (strategy) => {
+    const library = initialLibrary('win32')
+    const report = previewImport(`name,body,category\nSame,first,First\n${'ＳＡＭＥ,last,Later\n'.repeat(5000)}`, 'csv', library)
+    const plan = planImport(library, report, strategy)
+    expect(plan.error).toBeNull()
+    expect(plan.templateCount).toBe(4)
+    expect(plan.state?.templates.at(-1)?.body).toBe(strategy === 'skip' ? 'first' : 'last')
+    expect(plan.state?.categories.map((category) => category.name).includes('Later')).toBe(strategy === 'replace')
+  })
 })
 
 describe('CSV preview', () => {
@@ -145,5 +193,33 @@ describe('conflict policies', () => {
     expect(result.templates[0].id).toBe(library.templates[0].id)
     expect(result.templates[0].body).toBe('replaced')
     expect(result.templates.at(-1)?.body).toBe('two')
+  })
+  it('avoids existing and earlier explicit suffixes while preserving file order', () => {
+    const library = initialLibrary('win32')
+    library.templates[0].name = 'Same (2)'
+    const report = previewImport('name,body\nSame,first\nＳＡＭＥ （３）,explicit\nSame,second\nsame,third\nSame (5),later explicit\nＳＡＭＥ,last', 'csv', library)
+    const result = mergeImport(library, report, 'keepBoth')
+    expect(result.templates.slice(3).map((template) => template.name)).toEqual([
+      'Same', 'ＳＡＭＥ （３）', 'Same (4)', 'same (5)', 'Same (5) (2)', 'ＳＡＭＥ (6)',
+    ])
+  })
+  it('shares suffix cursors for truncated normalized bases without skipping free names', () => {
+    const library = initialLibrary('win32')
+    library.templates = []
+    const base = 'A'.repeat(100)
+    const first = `${base} first`
+    const second = `${base.toLowerCase()} second`
+    const report = previewImport(`name,body\n${first},one\n${second},two\n${first},three\n${second},four`, 'csv', library)
+    const result = mergeImport(library, report, 'keepBoth')
+    expect(result.templates.map((template) => template.name)).toEqual([first, second, `${base} (2)`, `${base.toLowerCase()} (3)`])
+  })
+  it('distinguishes truncated bases with whitespace before the suffix', () => {
+    const library = initialLibrary('win32')
+    library.templates = []
+    const base = 'A'.repeat(99)
+    const longer = `${base} long`
+    const report = previewImport(`name,body\n${base},one\n${longer},two\n${base},three\n${longer},four`, 'csv', library)
+    const result = mergeImport(library, report, 'keepBoth')
+    expect(result.templates.map((template) => template.name)).toEqual([base, longer, `${base} (2)`, `${base}  (2)`])
   })
 })

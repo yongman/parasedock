@@ -8,11 +8,11 @@ Validated on November 28, 2026 using Linux x64, Node.js 26.12.1, Electron 45.5.0
 | `npx --no-install install-electron` | Electron runtime prepared before starting the Playwright test timeout |
 | `npm run lint` | Passed, zero warnings |
 | `npm run typecheck` | Passed |
-| `npm test` | 54 tests passed across 4 files |
+| `npm test` | 62 tests passed across 4 files |
 | `npm run build` | Renderer, main, and sandboxed preload built |
-| `xvfb-run -a npm run test:e2e` | 14 real Electron tests passed |
+| `xvfb-run -a npm run test:e2e` | 16 real Electron tests passed |
 | `npx electron-builder --dir --publish never` | Linux unpacked package built |
-| `PARASEDOCK_EXECUTABLE="$PWD/release/linux-unpacked/parasedock" xvfb-run -a npm run test:e2e -- --grep "keyboard search\|holding Enter\|prototype-like\|manager stays visible\|import preview"` | 6 packaged application smoke and regression tests passed |
+| `PARASEDOCK_EXECUTABLE="$PWD/release/linux-unpacked/parasedock" xvfb-run -a npm run test:e2e -- --grep "keyboard search\|holding Enter\|prototype-like\|manager stays visible\|import preview"` | 8 packaged application smoke and regression tests passed |
 | `npm audit` and `npm audit --omit=dev` | No known vulnerabilities reported |
 | `actionlint .github/workflows/ci.yml .github/workflows/release.yml` | Both workflows passed validation |
 
@@ -39,6 +39,28 @@ Validated on November 28, 2026 using Linux x64, Node.js 26.12.1, Electron 45.5.0
 The E2E suite uses real windows, IPC, local files, global shortcut registration, and the OS clipboard. File dialogs are stubbed only to choose test files without manual interaction. Blur is emitted deterministically; native focus restoration and third-party client paste remain manual checks.
 
 CI installs Electron's binary in a dedicated step with a five-minute preparation budget on Linux, Windows, and macOS. This prevents a cold download from exhausting the unchanged 45-second test timeout. Development tests set the application working directory and launch `.` rather than quoting an absolute Windows directory with a trailing backslash. Renderer error collection is initialized before startup, including when launch fails, and remains active across app restarts within a test. Native CI logs Electron startup and uploads failure traces for diagnosis.
+
+## Duplicate-heavy import responsiveness
+
+The shared merge planner counts the final templates and categories under the selected policy before allocating IDs, cloning templates, or serializing the merged library. Skip ignores categories on skipped rows; Replace retains the last row's body and the existing template ID. Keep both uses an increasing suffix cursor for each normalized, truncated name prefix and checks occupied names, including explicit suffixes appearing earlier in the file. Prefix keys preserve whitespace before the suffix so distinct truncated names do not accidentally share a cursor.
+
+Both measurements below start with the three default templates and select Keep both. The CSVs contain a header and 4,997 or 5,001 `Same,text` rows with a final newline (49,980 / 50,020 bytes). Parsing is excluded from the isolated planner measurement. The original planner at `a1432ea` was bundled with the same local dependencies and measured once per input; the optimized planner used three warmups followed by 15 samples.
+
+| CSV rows | Final template count | Original planner | Optimized planner median / max |
+| --- | --- | --- | --- |
+| 4,997 | 5,000, accepted | 4,650.4 ms | 49.5 / 66.4 ms |
+| 5,001 | 5,004, rejected | 4,374.0 ms | 1.6 / 5.1 ms |
+
+Real Electron tests dispatch the conflict select's change event, observe the rendered result, and record a 20 ms renderer heartbeat. Each test changes Skip → Keep both → Replace → Keep both. The table reports the two Keep both transitions; all Replace transitions also passed.
+
+| CSV rows | Development preview / maximum heartbeat gap | Packaged preview / maximum heartbeat gap |
+| --- | --- | --- |
+| 4,997 | 132.3–143.3 / 153.5 ms | 134.6–160.7 / 172.9 ms |
+| 5,001 | 20.2–23.4 / 33.6 ms | 18.5–18.6 / 30.4 ms |
+
+The regression bounds are 1,000 ms for the rendered preview and 500 ms for the maximum heartbeat interval. The valid batch is applied and verified to contain exactly 5,000 templates, ending at `Same (4997)`. The invalid batch disables Apply, rejects a direct main-process apply attempt, and leaves the original three templates intact. No Worker or new dependency is involved; preview and application still call the same planner.
+
+Unit regressions additionally enforce a linear normalization-call budget for the near-limit batch, prove that template/category overflow calls neither ID allocation, cloning, nor serialization, and cover explicit suffixes, Unicode-equivalent names, shared truncated bases, whitespace before suffixes, and duplicate-heavy Skip/Replace semantics.
 
 ## Visual QA
 

@@ -122,11 +122,32 @@ export type ImportPlan = { templateCount: number } & (
 )
 
 export function planImport(library: Library, report: ImportReport, strategy: ConflictStrategy): ImportPlan {
+  const names = new Map(library.templates.map((template, index) => [normalize(template.name), index]))
+  const categories = new Map(library.categories.map((category) => [normalize(category.name), category]))
+  const plannedNames = new Set(names.keys())
+  const plannedCategories = new Set(categories.keys())
+  const rowNames = report.rows.map((row) => normalize(row.template.name))
+  let templateCount = library.templates.length
+  for (const [index, row] of report.rows.entries()) {
+    const name = rowNames[index]
+    const exists = plannedNames.has(name)
+    if (exists && strategy === 'skip') continue
+    if (!exists || strategy === 'keepBoth') templateCount++
+    plannedNames.add(name)
+    if (row.category) plannedCategories.add(normalize(row.category))
+  }
+  if (templateCount > MAX_TEMPLATES) {
+    return { state: null, templateCount, error: `This import would create ${templateCount.toLocaleString('en-US')} templates; the library limit is 5,000. Choose Skip or Replace for conflicts, remove templates, or split the file.` }
+  }
+  if (plannedCategories.size > 100) {
+    return { state: null, templateCount, error: 'This import exceeds the 100-category limit. Reuse existing categories or remove unused categories.' }
+  }
+
   const state = structuredClone(library)
-  const names = new Map(state.templates.map((template, index) => [normalize(template.name), index]))
-  const categories = new Map(state.categories.map((category) => [normalize(category.name), category]))
-  for (const row of report.rows) {
-    const existing = names.get(normalize(row.template.name))
+  const nextSuffix = new Map<string, number>()
+  for (const [index, row] of report.rows.entries()) {
+    const name = rowNames[index]
+    const existing = names.get(name)
     if (existing !== undefined && strategy === 'skip') continue
     let categoryId: string | null = null
     if (row.category) {
@@ -138,23 +159,25 @@ export function planImport(library: Library, report: ImportReport, strategy: Con
       }
       categoryId = category.id
     }
-    const template = { ...structuredClone(row.template), id: newId(), categoryId }
+    const template = { ...structuredClone(row.template), id: existing !== undefined && strategy === 'replace' ? state.templates[existing].id : newId(), categoryId }
     if (existing !== undefined && strategy === 'replace') {
-      template.id = state.templates[existing].id
       state.templates[existing] = template
     } else {
-      let suffix = 2
-      while (names.has(normalize(template.name))) template.name = `${row.template.name.slice(0, 100)} (${suffix++})`
-      names.set(normalize(template.name), state.templates.length)
+      let assignedName = name
+      if (existing !== undefined) {
+        const prefix = `${template.name.slice(0, 100)} (`
+        // Share cursors across normalized, truncated bases; preserve whitespace before the suffix.
+        const normalizedPrefix = normalize(prefix)
+        let suffix = nextSuffix.get(normalizedPrefix) ?? 2
+        do {
+          template.name = `${prefix}${suffix})`
+          assignedName = `${normalizedPrefix}${suffix++})`
+        } while (names.has(assignedName))
+        nextSuffix.set(normalizedPrefix, suffix)
+      }
+      names.set(assignedName, state.templates.length)
       state.templates.push(template)
     }
-  }
-  const templateCount = state.templates.length
-  if (templateCount > MAX_TEMPLATES) {
-    return { state: null, templateCount, error: `This import would create ${templateCount.toLocaleString('en-US')} templates; the library limit is 5,000. Choose Skip or Replace for conflicts, remove templates, or split the file.` }
-  }
-  if (state.categories.length > 100) {
-    return { state: null, templateCount, error: 'This import exceeds the 100-category limit. Reuse existing categories or remove unused categories.' }
   }
   try {
     serializeLibrary(state)

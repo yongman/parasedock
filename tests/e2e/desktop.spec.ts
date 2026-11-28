@@ -314,6 +314,82 @@ test('import preview recomputes capacity for skip, replace and keepBoth at the l
   expect(applied.ok && applied.value.library.templates.at(-1)?.body).toBe('last')
 })
 
+for (const rows of [4997, 5001]) {
+  test(`same-name import preview stays responsive for ${rows} rows across conflict policies`, async () => {
+    const path = join(folder, 'same-name.csv')
+    await writeFile(path, `name,body\n${'Same,text\n'.repeat(rows)}`)
+    await chooseImport(path)
+    await expect(manager.locator('.import-summary')).toContainText(`${rows} valid templates`)
+    await expect(manager.locator('.import-preview')).toContainText('4 templates after import')
+    const timings = []
+    for (const strategy of ['keepBoth', 'replace', 'keepBoth'] as const) {
+      const expected = strategy === 'replace' ? '4 templates after import' : rows === 4997 ? '5,000 templates after import' : '5,004 templates'
+      const timing = await manager.getByRole('combobox', { name: 'When names conflict' }).evaluate(async (element, { strategy, expected }) => {
+        const select = element as HTMLSelectElement
+        const preview = document.querySelector('.import-preview')!
+        let previous = performance.now()
+        let maxHeartbeatGapMs = 0
+        let heartbeats = 0
+        const heartbeat = setInterval(() => {
+          const now = performance.now()
+          maxHeartbeatGapMs = Math.max(maxHeartbeatGapMs, now - previous)
+          previous = now
+          heartbeats++
+        }, 20)
+        await new Promise((resolve) => setTimeout(resolve, 40))
+        const started = performance.now()
+        let previewMs = 0
+        try {
+          await new Promise<void>((resolve, reject) => {
+            const ready = () => {
+              const status = preview.querySelector('[role="status"], [role="alert"]')
+              if (!status?.textContent?.includes(expected)) return
+              previewMs = performance.now() - started
+              clearTimeout(timeout)
+              observer.disconnect()
+              resolve()
+            }
+            const observer = new MutationObserver(ready)
+            const timeout = setTimeout(() => { observer.disconnect(); reject(new Error('Import preview did not settle.')) }, 5000)
+            observer.observe(preview, { subtree: true, childList: true, characterData: true, attributes: true })
+            select.value = strategy
+            select.dispatchEvent(new Event('change', { bubbles: true }))
+            ready()
+          })
+          await new Promise((resolve) => setTimeout(resolve, 40))
+          return { strategy, previewMs, maxHeartbeatGapMs, heartbeats }
+        } finally { clearInterval(heartbeat) }
+      }, { strategy, expected })
+      timings.push(timing)
+      expect(timing.previewMs).toBeLessThan(1000)
+      expect(timing.maxHeartbeatGapMs).toBeLessThan(500)
+      expect(timing.heartbeats).toBeGreaterThanOrEqual(2)
+      const apply = manager.getByRole('button', { name: 'Import valid templates' })
+      if (rows === 5001 && strategy === 'keepBoth') await expect(apply).toBeDisabled()
+      else await expect(apply).toBeEnabled()
+    }
+    console.log(`Same-name preview (${rows} rows): ${JSON.stringify(timings)}`)
+    await manager.screenshot({ path: test.info().outputPath(`same-name-${rows}.png`), fullPage: true })
+    if (rows === 4997) {
+      await manager.getByRole('button', { name: 'Import valid templates' }).click()
+      await expect(manager.getByRole('status')).toContainText('Valid templates imported')
+      const applied = await manager.evaluate(() => window.parasedock.snapshot())
+      expect(applied.ok && applied.value.library.templates.length).toBe(5000)
+      expect(applied.ok && applied.value.library.templates.at(-1)?.name).toBe('Same (4997)')
+    } else {
+      const bypass = await manager.evaluate(async () => {
+        const preview = await window.parasedock.previewImport()
+        if (!preview.ok || !preview.value) throw new Error('Expected an import preview')
+        return window.parasedock.applyImport(preview.value.token, 'keepBoth', 'merge')
+      })
+      expect(bypass.ok).toBe(false)
+      if (!bypass.ok) expect(bypass.error).toContain('5,004 templates')
+      const snapshot = await manager.evaluate(() => window.parasedock.snapshot())
+      expect(snapshot.ok && snapshot.value.library.templates.length).toBe(3)
+    }
+  })
+}
+
 test('exports a complete backup and restores settings, variables, and categories from the preview', async () => {
   const backup = join(folder, 'backup.json')
   await application.evaluate(({ dialog }, path) => {
